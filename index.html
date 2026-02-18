@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beautiful BST Visualization</title>
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* --- การตกแต่งสไตล์ (CSS) --- */
+        :root {
+            --primary-color: #4a90e2;
+            --secondary-color: #f5f7fa;
+            --accent-color: #ff6b6b;
+            --success-color: #2ecc71;
+            --warning-color: #f1c40f;
+            --text-color: #2c3e50;
+            --node-size: 55px;
+        }
+
+        body {
+            font-family: 'Prompt', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: var(--text-color);
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+            margin-bottom: 25px;
+        }
+
+        .main-card {
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.1), 0 5px 15px rgba(0,0,0,0.05);
+            text-align: center;
+            max-width: 800px;
+            width: 100%;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        input[type="number"] {
+            padding: 12px 20px;
+            border: 2px solid #eee;
+            border-radius: 50px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+            font-family: 'Prompt', sans-serif;
+            text-align: center;
+            width: 60%;
+        }
+
+        input[type="number"]:focus {
+            border-color: var(--primary-color);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+            font-family: 'Prompt', sans-serif;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        button:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+        button:active { transform: translateY(-1px); }
+
+        .btn-create { background: linear-gradient(to right, #2ecc71, #27ae60); }
+        .btn-read   { background: linear-gradient(to right, #3498db, #2980b9); }
+        .btn-update { background: linear-gradient(to right, #f1c40f, #f39c12); color: #fff; }
+        .btn-delete { background: linear-gradient(to right, #e74c3c, #c0392b); }
+
+        #message {
+            margin-top: 15px; font-weight: 500; min-height: 25px; color: var(--text-color);
+        }
+
+        /* --- พื้นที่วาดต้นไม้ --- */
+        #tree-container {
+            margin-top: 30px;
+            position: relative;
+            width: 100%;
+            height: 600px; /* สูงขึ้นหน่อย */
+            overflow: auto; /* ถ้าต้นไม้ใหญ่เกินให้เลื่อนได้ */
+            background-color: #ffffff80;
+            border-radius: 15px;
+            border: 3px dashed #dde5f0;
+            /* ซ่อน Scrollbar แต่ยังเลื่อนได้ */
+            scrollbar-width: none; /* Firefox */
+            -ms-overflow-style: none;  /* IE and Edge */
+        }
+        #tree-container::-webkit-scrollbar { display: none; /* Chrome, Safari, Opera*/ }
+
+
+        /* --- สไตล์ของ Node และเส้น --- */
+        .node {
+            width: var(--node-size); height: var(--node-size);
+            /* ทำเป็นลูกบอล 3 มิติ */
+            background: radial-gradient(circle at 30% 30%, var(--primary-color), #2c6cb5);
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            position: absolute;
+            font-weight: 700; color: white; font-size: 18px;
+            box-shadow: 0 10px 20px rgba(44, 108, 181, 0.4), inset 0 2px 2px rgba(255,255,255,0.4);
+            transition: all 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* เด้งดึ๋ง */
+            z-index: 2;
+            /* Animation ตอนเกิด */
+            animation: popIn 0.5s ease-out;
+        }
+
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            80% { transform: scale(1.1); opacity: 1; }
+            100% { transform: scale(1); }
+        }
+
+        /* Class สำหรับไฮไลท์ตอนค้นหาเจอ */
+        .node.highlighted {
+            background: radial-gradient(circle at 30% 30%, #ff6b6b, #c0392b) !important;
+            box-shadow: 0 0 30px var(--accent-color), inset 0 2px 2px rgba(255,255,255,0.4) !important;
+            transform: scale(1.2) !important;
+            z-index: 10;
+        }
+
+        .line {
+            position: absolute;
+            background-color: #bdc3c7; /* สีเส้นนุ่มขึ้น */
+            height: 4px; /* เส้นหนาขึ้น */
+            transform-origin: 0 0; z-index: 1;
+            border-radius: 4px;
+            transition: all 0.6s ease;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Binary Search Tree Visualization</h1>
+    
+    <div class="main-card">
+        <div class="input-group">
+            <input type="number" id="nodeValue" placeholder="พิมพ์ตัวเลขที่นี่..." onkeydown="if(event.key==='Enter') addNode()">
+        </div>
+        
+        <div class="btn-group">
+            <button class="btn-create" onclick="addNode()">Create (เพิ่ม)</button>
+            <button class="btn-read" onclick="findNodeWithHighlight()">Read (ค้นหา)</button>
+            <button class="btn-update" onclick="updateNode()">Update (แก้ไข)</button>
+            <button class="btn-delete" onclick="removeNode()">Delete (ลบ)</button>
+        </div>
+        
+        <div id="message">สถานะ: พร้อมทำงาน (ลองใส่เลขแล้วกดปุ่ม Create ดูสิ!)</div>
+
+        <div id="tree-container">
+            </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // ส่วน Logic ของ BST (เหมือนเดิม ไม่ต้องแก้)
+        // ==========================================
+        class Node {
+            constructor(data) {
+                this.data = data;
+                this.left = null;
+                this.right = null;
+                this.x = 0; this.y = 0;
+            }
+        }
+
+        class BinarySearchTree {
+            constructor() { this.root = null; }
+            insert(data) {
+                const newNode = new Node(data);
+                if (this.root === null) this.root = newNode;
+                else this.insertNode(this.root, newNode);
+            }
+            insertNode(node, newNode) {
+                if (newNode.data < node.data) {
+                    if (node.left === null) node.left = newNode;
+                    else this.insertNode(node.left, newNode);
+                } else {
+                    if (node.right === null) node.right = newNode;
+                    else this.insertNode(node.right, newNode);
+                }
+            }
+            search(node, data) {
+                if (node === null) return null;
+                if (data < node.data) return this.search(node.left, data);
+                else if (data > node.data) return this.search(node.right, data);
+                else return node;
+            }
+            remove(data) { this.root = this.removeNode(this.root, data); }
+            removeNode(node, key) {
+                if (node === null) return null;
+                if (key < node.data) {
+                    node.left = this.removeNode(node.left, key); return node;
+                } else if (key > node.data) {
+                    node.right = this.removeNode(node.right, key); return node;
+                } else {
+                    if (node.left === null && node.right === null) return null;
+                    if (node.left === null) return node.right;
+                    if (node.right === null) return node.left;
+                    let aux = this.findMinNode(node.right);
+                    node.data = aux.data;
+                    node.right = this.removeNode(node.right, aux.data);
+                    return node;
+                }
+            }
+            findMinNode(node) {
+                if (node.left === null) return node;
+                else return this.findMinNode(node.left);
+            }
+        }
+
+        // ==========================================
+        // ส่วนจัดการหน้าจอ (UI) และการวาด (Drawing)
+        // ==========================================
+        const bst = new BinarySearchTree();
+        const container = document.getElementById('tree-container');
+        const msg = document.getElementById('message');
+        const inputField = document.getElementById('nodeValue');
+        let nodeElements = {}; // เก็บ DOM element ของโหนดไว้เพื่อทำไฮไลท์
+
+        function showMessage(text, type = 'normal') {
+            msg.innerText = text;
+            if (type === 'success') msg.style.color = 'var(--success-color)';
+            else if (type === 'error') msg.style.color = 'var(--accent-color)';
+            else msg.style.color = 'var(--text-color)';
+        }
+
+        function getValue() {
+            const val = parseInt(inputField.value);
+            if (isNaN(val)) {
+                showMessage("กรุณาใส่ตัวเลขก่อนครับ", "error");
+                return null;
+            }
+            return val;
+        }
+
+        function addNode() {
+            const val = getValue();
+            if (val === null) return;
+            // เช็คว่ามีอยู่แล้วไหม (เพื่อไม่ให้ซ้ำ)
+            if(bst.search(bst.root, val)) {
+                 showMessage(`${val} มีอยู่ในต้นไม้แล้ว (Duplicate)`, "error");
+                 return;
+            }
+            bst.insert(val);
+            drawTree();
+            showMessage(`เพิ่ม ${val} สำเร็จ (Create)`, "success");
+            inputField.value = ''; inputField.focus();
+        }
+
+        // ฟังก์ชันค้นหาแบบใหม่ มีการสั่งให้ไฮไลท์
+        function findNodeWithHighlight() {
+            const val = getValue();
+            if (val === null) return;
+            const found = bst.search(bst.root, val);
+            if (found) {
+                showMessage(`เจอ ${val} ในต้นไม้! (Read)`, "success");
+                highlightNode(val); // เรียกฟังก์ชันไฮไลท์
+            } else {
+                showMessage(`ไม่พบ ${val} ในต้นไม้`, "error");
+            }
+        }
+
+        function removeNode() {
+            const val = getValue();
+            if (val === null) return;
+            if (!bst.search(bst.root, val)) {
+                showMessage(`หา ${val} ไม่เจอ เลยลบไม่ได้ครับ`, "error"); return;
+            }
+            bst.remove(val);
+            drawTree();
+            showMessage(`ลบ ${val} ออกไปแล้ว (Delete)`, "success");
+        }
+
+        function updateNode() {
+            const val = getValue();
+            if (val === null) return;
+            if (!bst.search(bst.root, val)) {
+                showMessage(`หา ${val} ไม่เจอ เลยแก้ไขไม่ได้ครับ`, "error"); return;
+            }
+            const newValStr = prompt(`จะเปลี่ยนค่า ${val} เป็นเลขอะไรดี?`);
+            const newVal = parseInt(newValStr);
+
+             if (isNaN(newVal)) { showMessage("ยกเลิกการแก้ไข หรือใส่ค่าไม่ถูกต้อง", "error"); return; }
+             if (bst.search(bst.root, newVal)) { showMessage(`แก้ไม่ได้ เพราะ ${newVal} มีอยู่แล้ว`, "error"); return; }
+
+
+            bst.remove(val); 
+            bst.insert(newVal); 
+            drawTree();
+            showMessage(`แก้ไข ${val} เป็น ${newVal} เรียบร้อย (Update)`, "success");
+             highlightNode(newVal); // ไฮไลท์ตัวใหม่ที่เพิ่งแก้
+        }
+
+        // --- ฟังก์ชันวาด ---
+        function drawTree() {
+            container.innerHTML = ''; 
+            nodeElements = {}; // ล้างที่เก็บ Element
+            if (bst.root) {
+                // คำนวณตำแหน่ง (ปรับระยะห่างให้สวยขึ้น)
+                const initialOffset = Math.min(container.offsetWidth / 2, 200); 
+                calculatePos(bst.root, container.offsetWidth / 2, 50, initialOffset);
+                renderLines(bst.root);
+                renderNodes(bst.root);
+            }
+        }
+
+        function calculatePos(node, x, y, offset) {
+            node.x = x; node.y = y;
+            const nextOffset = Math.max(offset / 1.8, 40); // ปรับระยะห่างลดลงเรื่อยๆ แต่ไม่ต่ำกว่า 40
+            if (node.left) calculatePos(node.left, x - offset, y + 80, nextOffset);
+            if (node.right) calculatePos(node.right, x + offset, y + 80, nextOffset);
+        }
+
+        function renderNodes(node) {
+            if (!node) return;
+            const div = document.createElement('div');
+            div.className = 'node';
+            div.innerText = node.data;
+            div.style.left = (node.x - 27) + 'px'; // ปรับจุดกึ่งกลาง (ครึ่งของ node-size 55px)
+            div.style.top = (node.y - 27) + 'px';
+            container.appendChild(div);
+            
+            nodeElements[node.data] = div; // เก็บไว้ใช้งานตอนไฮไลท์
+
+            renderNodes(node.left);
+            renderNodes(node.right);
+        }
+
+        function renderLines(node) {
+            if (!node) return;
+            if (node.left) drawLine(node.x, node.y, node.left.x, node.left.y);
+            if (node.right) drawLine(node.x, node.y, node.right.x, node.right.y);
+            renderLines(node.left);
+            renderLines(node.right);
+        }
+
+        function drawLine(x1, y1, x2, y2) {
+            const length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+            const angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+            const line = document.createElement('div');
+            line.className = 'line';
+            line.style.width = length + 'px';
+            line.style.left = x1 + 'px';
+            line.style.top = y1 + 'px';
+            line.style.transform = `rotate(${angle}deg)`;
+            container.appendChild(line);
+        }
+
+        // ฟังก์ชันทำให้ Node เรืองแสง
+        function highlightNode(data) {
+            const nodeEl = nodeElements[data];
+            if (nodeEl) {
+                // ลบ class highlighter เก่าออกก่อน (ถ้ามี)
+                document.querySelectorAll('.node.highlighted').forEach(el => el.classList.remove('highlighted'));
+                // เพิ่ม class highlight ให้ตัวที่เจอ
+                nodeEl.classList.add('highlighted');
+                // อีก 2 วินาทีให้หายไป
+                setTimeout(() => {
+                    nodeEl.classList.remove('highlighted');
+                }, 2000);
+            }
+        }
+
+        // เริ่มต้น: ลองใส่ข้อมูลตัวอย่างให้ดูสวยๆ
+        [50, 30, 70, 20, 40, 60, 80].forEach(num => bst.insert(num));
+        drawTree();
+        showMessage("ยินดีต้อนรับ! โหลดข้อมูลตัวอย่างให้แล้วครับ");
+    </script>
+</body>
+</html>
